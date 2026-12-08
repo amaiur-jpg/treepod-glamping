@@ -1,166 +1,126 @@
 # 🌲 TreePod Glamping · Extras por Encargo & Costeo de Insumos
 
-> **Tercer Encargo Oficial de Kodarvia**  
-> **Cliente:** TreePod Glamping · Valle Las Trancas, Región de Ñuble, Chile (4 domos de montaña).  
-> **Moneda:** Pesos Chilenos (CLP $).  
-> **Arquitectura:** Single Page Application (SPA) completa y autónoma en un único archivo `index.html` (React 18 + Tailwind CSS + Lucide Icons + LocalStorage v2).
+> **Encargo Oficial Kodarvia**  
+> **Cliente (alias):** TreePod Glamping · Valle Las Trancas, Chile (4 domos).  
+> **Moneda:** Pesos Chilenos (`CLP $`).  
+> **Stack:** React 18 + Tailwind CSS + `localStorage` (arquitectura modular sin build step, compatible con apertura directa local y GitHub Pages).
+
+> ⚠️ **Modo demostración — Acceso local sin verificación de identidad:**  
+> Esta aplicación funciona íntegramente en el navegador local con datos sintéticos (`@example.com`). El selector de rol en cabecera (**Huésped**, **Cocina**, **Administración**) permite evaluar todas las vistas sin contraseñas por defecto y **no constituye autenticación ni permisos reales entre dispositivos**.
 
 ---
 
-## 🏔️ 1. Identidad y Concepto de Diseño
+## 📁 1. Arquitectura y dónde está cada cosa
 
-TreePod Glamping es un refugio exclusivo situado en la cordillera de los Andes chilenos (Valle Las Trancas, camino a las Termas de Chillán), compuesto por 4 domos geodésicos inmersos en bosque nativo.
+El repositorio está organizado en archivos pequeños y modulares separando el **motor de reglas de dominio** de las **pantallas visuales**, tal como pide el encargo:
 
-- **Estilo visual:** *Cuaderno de cocina de refugio de montaña*, leña, humo aromático y bosque andino. Textos concisos, legibles y con números grandes para fácil visualización tanto en dispositivos móviles de los huéspedes como en el taller de cocina.
-- **Tipografía Oficial Google Fonts:**
-  - **Títulos y encabezados:** `Merriweather` (serif cálido, editorial y rústico).
-  - **Cuerpo de texto y cifras:** `Mulish` (sans-serif contemporáneo con alta legibilidad en números).
-- **Paleta Oficial:**
-  - 🌲 **Verde Bosque:** `#2F4A3A` (Cabeceras, marca y botones primarios)
-  - 📜 **Crema Pergamino:** `#F3EEE4` (Fondo de refugio y descanso visual)
-  - 🪵 **Siena Madera:** `#A0522D` (Acentos cálidos, brasas y fuego)
-  - 🍯 **Mostaza Cálido:** `#E3B04B` (Badges de cortesía y destacados)
-  - ♨️ **Azul Termas:** `#5C7C8A` (Tinajas calientes y notas de agua)
-  - 🚨 **Rojo Alerta / Bajo Margen:** `#B33F3F` (Alertas de stock crítico y margen < 30%)
-  - 🖤 **Carbón:** `#1E2421` (Texto principal de alto contraste)
-
----
-
-## 👥 2. Roles y Navegación
-
-En la barra superior se encuentra el selector de rol (acceso directo sin contraseñas, diseñado para evaluación y funcionamiento local):
-
-### 1. 🛖 Huésped (Domo 1 al 4)
-- **Selección de domo:** Permite al huésped elegir en cuál de los 4 domos se hospeda (*Domo 1 · Alerce*, *Domo 2 · Coigüe*, *Domo 3 · Roble*, *Domo 4 · Canelo*), visualizando los datos de su estadía activa (fechas, acompañantes y teléfono de contacto).
-- **Carta de Extras:** 5 experiencias cordilleranas con fotografías evocadoras, horarios de servicio, horas de anticipación requeridas y disponibilidad de cupos en tiempo real para la fecha deseada.
-- **Formulario de Encargo Modal:** Calcula el total en CLP de forma automática según la cantidad de personas o unidades, verifica el cupo diario disponible y valida si se cumple la anticipación mínima requerida.
-- **Trazabilidad en «Mis Encargos»:** Historial de pedidos realizados por ese domo con estado en vivo (*Solicitado*, *Confirmado*, *En preparación*, *Entregado*, *Cancelado*) y botón para cancelar aplicando la política de cancelación.
-
-### 2. 🍳 Cocina & Taller de Producción
-- **Tablero del Día:** Visualización cronológica de todos los servicios programados para la fecha activa (por defecto hoy, con selector de fecha interactivo).
-- **Control de Flujo:** Botones rápidos para avanzar el encargo:
-  - *Confirmar e Iniciar* (reserva insumos).
-  - *Iniciar Preparación* (avisa que los insumos están en fuego o montaje).
-  - *Marcar como Entregado* (descuenta físicamente los insumos del stock del almacén).
-- **Hoja Consolidada de Insumos del Día (Mise en Place):** Suma exacta de cada ingrediente necesario para el servicio diario (ej. kilos de lomo vetado, unidades de pan amasado, litros de leche fresca, sacos de leña), con indicación de si hay suficiente existencia en la despensa del refugio.
-- **Botón de Impresión:** Permite imprimir limpiamente la orden de producción del día para la tabla de la cocina.
-
-### 3. 💼 Administración & Costeo Integral
-- **Fichas Técnicas & Escandallo:** Desglose pormenorizado de los 5 extras, detallando ingrediente por ingrediente, categoría de merma, coste base, merma calculada, mano de obra y margen comercial con alerta roja si es inferior al 30%.
-- **Insumos & Inventario (24 ítems):** Tabla exhaustiva de los 24 insumos con su coste unitario, stock físico real, stock reservado por pedidos activos, stock disponible, stock mínimo de seguridad y proveedor cordillerano.
-- **Compras Sugeridas (3 Días):** Cálculo automático con ventana móvil de 72 horas para anticipar faltantes antes de que impacten la operación:
-  $$\text{Cantidad a Comprar} = \max(0, (\text{Requerido en 3 Días} + \text{Stock Mínimo}) - \text{Stock Disponible})$$
-  Incluye botón de **Recepción Rápida de Stock** para registrar entregas de proveedores en un clic.
-- **Métricas & Rentabilidad:** Gráficos de ingresos vs. costes por extra, análisis de ganancia neta, ranking de los insumos con mayor gasto acumulado y medidores de ocupación de cupos diarios.
+| Archivo | Responsabilidad |
+|---|---|
+| `index.html` | Documento raíz con `<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">` (responsive desde `360 px`), Google Fonts (`Merriweather` y `Mulish`), paleta oficial en Tailwind y carga ordenada de módulos. |
+| `domain.js` | **Motor de dominio puro** (sin React ni DOM): fórmula de escandallo y mermas (`0%` / `5%` / `10%`), mano de obra (`$6.000/h = $100/min`), stock reservado derivado, cupos diarios, reglas de tinaja y anticipación, validación de rango de estadía, migración `v1 → v2`, validación de respaldos, métricas de 6 meses y conciliación. |
+| `commands.js` | **Procesador de comandos y eventos**: idempotencia por `id`, control de revisión esperada, historial inmutable de eventos, reprogramación/cancelación de estadía, propuestas con ajuste vinculado y persistencia segura (*guardar primero, avisar después*). |
+| `seed.js` | Generador determinista de **datos sintéticos**: 4 domos/estadías (`@example.com`), 24 insumos oficiales, 5 extras, **60 encargos** en 6 meses cubriendo todos los estados (incluida la escena exacta del sábado con 1,2 kg de harina, 16 huevos y 4 paltas cuando quedan 2 en stock), 6 comandos iniciales (5 aplicados + 1 rechazado sin evento), 2 propuestas (1 pendiente + 1 rechazada), 1 cierre y 1 ajuste pendiente. |
+| `tests.js` | **Suite reproducible de 13 pruebas automatizadas con reloj fijo** (`2026-11-27T15:00:00`): caso resuelto, escena del sábado, ciclo de stock, bloqueos de stock/anticipación/cupo, reglas de tinaja, cancelación `<24h`/`>=24h`, reprogramación de estadía, idempotencia de comandos, revisión obsoleta, fallo simulado de `localStorage`, migración `v1 → v2`, rechazo de copias corruptas y conciliación / `Sin datos`. |
+| `ui-guest-kitchen.js` | Pantallas de **Huésped** (carta de extras, cupos por fecha, modal con conservación de borrador, seguimiento y cancelación) y **Cocina** (tablero del día, hoja consolidada con números grandes y botón de impresión). |
+| `ui-admin.js` | Panel de **Administración** (parte operativa): Fichas técnicas & escandallo, 24 Insumos, Compras sugeridas 3 días con registro de compra y actualización de costo unitario, Métricas + gráfico de 6 meses + conciliación + exportación CSV/JSON. |
+| `ui-admin-audit.js` | Panel de **Administración** (parte de control y pruebas): Estadías/Reprogramación/Cobros check-out, Propuestas, Cierres y Ajustes, Log de Comandos y Eventos, Simulador de fallo `localStorage`, Migración `v1 → v2` y Ejecutor visual de Pruebas. |
+| `app.js` | Contenedor raíz, selector de roles, aviso de modo demostración, clave opcional del panel (`DEFAULT_PANEL_ACCESS_KEY`), respaldo/importación y reinicio de datos. |
 
 ---
 
-## 🍽️ 3. Catálogo de Extras & Reglas de Negocio
+## 🚀 2. Cómo arrancar el proyecto
 
-| Extra | Precio (CLP) | Tipo | Horario | Anticipación | Cupo Diario | Temporada |
-|---|---|---|---|---|---|---|
-| **Desayuno cordillerano en el domo** | $14.000 / persona | Pax | 08:30 - 10:30 | 12h (límite 20:00 día anterior) | Máx 4 domos / mañana | Todo el año |
-| **Parrilla a la terraza del domo** | $21.000 / persona | Pax | 19:00 - 21:00 | 24 horas | Máx 2 servicios / noche | Todo el año |
-| **Canasta productos del valle** | $25.000 / canasta | Unidad | Check-in / Recepción | 48 horas | Sin cupo diario | Todo el año |
-| **Sorpresa aniversario en el domo** | $35.000 / servicio | Unidad | Montaje previo a llegada | 72 horas | Máx 1 por día | Todo el año |
-| **Tinaja de ciprés a leña** | $48.000 / servicio | Unidad | 18:00 - 23:00 (turnos 90 min) | 24 horas | Máx 3 por noche (1 por domo) | Abril a Noviembre |
+No requiere `npm install`, servidores ni compiladores:
+
+1. **En local:** abrí `index.html` directamente con doble clic en Chrome, Edge, Firefox o Safari (o levantá cualquier servidor estático en la carpeta, ej. `npx serve .` o `python -m http.server`).
+2. **En GitHub Pages:** activá **Settings → Pages → Deploy from a branch (`main` / root)** y abrí la URL pública generada.
 
 ---
 
-## 📐 4. Fórmula Oficial de Costeo y Caso Resuelto
+## 🧪 3. Cómo ejecutar la suite reproducible de pruebas
 
-### 4.1 Fórmulas Matemáticas
+La suite de **13 pruebas con reloj fijo** (`2026-11-27T15:00:00`) se puede ejecutar de tres formas:
 
-$$\text{Costo Extra} = \sum \Big(\text{Cantidad} \times \text{Costo Unitario} \times (1 + \%\text{Merma})\Big) + (\text{Minutos de Trabajo} \times \$100/\text{min})$$
-
-$$\text{Margen Bruto} = \frac{\text{Precio Venta} - \text{Costo Total}}{\text{Precio Venta}}$$
-
-- **Categorías de Merma Oficiales:**
-  - 📦 **Envasados:** `0%` (factor $1.00$)
-  - 🥬 **Frescos y Perecibles:** `5%` (factor $1.05$)
-  - 🥩 **Carne:** `10%` (factor $1.10$)
-- **Tarifa de Mano de Obra:** $\$6.000\text{ CLP/hora} = \$100\text{ CLP/minuto}$.
-- **Umbral de Rentabilidad:** Si el Margen es inferior al **30%**, la interfaz destaca una etiqueta roja `ALERTA: Margen bajo (<30%)`.
-
-### 4.2 Verificación del Caso Resuelto Oficial: 1 Desayuno Cordillerano ($14.000 CLP)
-
-Desglose exacto de los 10 ingredientes del escandallo oficial:
-
-| Insumo | Categoría Merma | Cantidad | Costo Unitario | Costo Base | % Merma | Costo c/Merma |
-|---|---|---|---|---|---|---|
-| Harina seleccionada | Envasados | 150 g (0,15 kg) | $1.100 / kg | $165 | 0% | $165,00 |
-| Huevos de campo libres | Frescos | 2 un | $220 / un | $440 | 5% | $462,00 |
-| Queso chanco mantecoso | Frescos | 60 g (0,06 kg) | $9.000 / kg | $540 | 5% | $567,00 |
-| Jamón pierna artesanal | Carne | 50 g (0,05 kg) | $11.000 / kg | $550 | 10% | $605,00 |
-| Mermelada casera del valle | Envasados | 40 g (0,04 kg) | $4.000 / kg | $160 | 0% | $160,00 |
-| Palta hass madura | Frescos | 0,5 un (media palta) | $1.600 / un | $800 | 5% | $840,00 |
-| Fruta fresca de estación | Frescos | 150 g (0,15 kg) | $2.000 / kg | $300 | 5% | $315,00 |
-| Cápsulas de café especialidad | Envasados | 2 un | $450 / un | $900 | 0% | $900,00 |
-| Jugo natural exprimido | Envasados | 300 ml (0,3 L) | $1.500 / L | $450 | 0% | $450,00 |
-| Leche entera de campo | Frescos | 100 ml (0,1 L) | $1.100 / L | $110 | 5% | $115,50 |
-| **Total Insumos** | — | — | — | **$4.415** | — | **$4.514,50** |
-| **Mano de Obra (15 min)** | Especializada | 15 min | $100 / min | **$1.500** | 0% | **$1.500,00** |
-| **TOTAL COSTO SERVICIO** | — | — | — | **$5.915** | — | **$6.014,50** |
-
-- **Margen Base (Sin Merma):**
-  $$\text{Margen Base} = \frac{\$14.000 - \$5.915}{\$14.000} = \frac{\$8.085}{\$14.000} = \mathbf{57,75\% \approx 57,8\%}$$
-- **Margen Operativo Real (Con Mermas):**
-  $$\text{Margen Real} = \frac{\$14.000 - \$6.014,50}{\$14.000} = \frac{\$7.985,50}{\$14.000} = \mathbf{57,04\% \approx 57,0\%}$$
-
-Ambos valores se visualizan en paralelo en la Ficha Técnica para total transparencia entre costo teórico y costo operativo real.
+1. **Desde la interfaz web:** entrá en **Administración → Trazabilidad & Pruebas** y hacé clic en **`▶ Ejecutar 13 pruebas ahora`**.
+2. **Desde la consola del navegador (F12):** ejecutá `TreePodTests.runAll()`.
+3. **Desde Node.js (si está instalado):** ejecutá `node tests.js` en la raíz del proyecto.
 
 ---
 
-## 🔄 5. Ciclo de Vida del Encargo y Stock
+## 🎭 4. Funcionalidades simuladas y alcance local
 
-1. **Solicitado:** El huésped crea el encargo desde su domo. No compromete stock todavía.
-2. **Confirmado:** Cocina o Administración aprueba el pedido. El sistema verifica que haya **Stock Disponible** ($\text{Físico} - \text{Reservado}$).
-   - Si falta algún insumo, el sistema **bloquea la confirmación** e indica con precisión qué ingrediente falta y en qué cantidad.
-   - Si hay suficiente, los insumos pasan a **Stock Reservado**.
-3. **En preparación:** El taller de cocina inicia el montaje, fuego o mise en place.
-4. **Entregado:** Se entrega el servicio en el domo correspondiente. El sistema **descuenta físicamente del stock de almacén** y libera la reserva.
-5. **Cancelación:**
-   - **Con $\ge 24\text{ horas}$ de antelación:** Cancelación gratuita para el huésped ($0 CLP) y liberación íntegra de insumos reservados.
-   - **Con $< 24\text{ horas}$ de antelación:** Se cobra al huésped el coste exacto de los insumos frescos y carnes ya procesados con su merma; los insumos secos no perecibles se devuelven al stock sin recargo.
+- **Correos y proveedores:** todos los correos de huéspedes, personal y proveedores son 100% sintéticos terminados en `@example.com`. No se envían correos reales ni mensajes de WhatsApp.
+- **Pagos en línea:** no existen pasarelas de pago; los extras se cargan a la estadía y se marcan manualmente como cobrados en el check-out desde **Administración → Estadías & Cobros**.
+- **Reservas de domos:** las 4 estadías vienen cargadas como ejemplo y sirven para vincular los encargos, validar rangos de fechas y probar reprogramaciones/cancelaciones.
+- **Persistencia local:** el estado se guarda como instantánea versionada (`schemaVersion: 2`, `revision`) en `localStorage` bajo la clave propia `treepod_glamping_state_v2`. No hay sincronización ni bloqueo simultáneo entre dispositivos distintos.
 
 ---
 
-## 💾 6. Persistencia y Control de Datos
+## 🔄 5. Cómo preparar, reemplazar o reiniciar los datos sintéticos
 
-- **Almacenamiento Local:** Se guarda de forma automática en el navegador bajo la clave `treepod_glamping_state_v2` (`schemaVersion: 2, revision: 1`).
-- **Botón Restablecer Demostración:** Vuelve en cualquier momento a la semilla inicial de 4 domos, 24 insumos, 5 extras y pedidos de prueba.
-- **Exportación / Importación JSON:** Copias de seguridad completas en archivo `.json` para respaldar o restaurar datos sin conexión.
+### Preparación de la semilla (`seed.js`)
+Al abrir la aplicación por primera vez (cuando no existe la clave `treepod_glamping_state_v2` en `localStorage`), `TreePodSeed.createInitialSeed()` genera automáticamente:
+- **4 estadías** (Domo 1 Alerce, Domo 2 Coigüe, Domo 3 Roble, Domo 4 Canelo).
+- **24 insumos** en `kg`, `L` o `un` con mermas de `0%` (envasados), `5%` (frescos) y `10%` (carne).
+- **5 extras** del catálogo oficial con precios en CLP y recetas verificadas.
+- **60 encargos** repartidos en **6 meses** (`2026-06` a `2026-11`) en los 5 estados (`solicitado`, `confirmado`, `en_preparacion`, `entregado`, `cancelado`).
+- **6 comandos** (5 aplicados con revisiones 1..5 y 1 rechazado sin evento), **2 propuestas** (1 pendiente y 1 rechazada con actores distintos), **1 cierre** y **1 ajuste pendiente**.
 
----
+### Cómo reiniciar los datos de ejemplo
+1. **Desde la app (1 clic):** pulsá el botón **`↺ Demo`** en la barra superior y confirmá el diálogo. Restaura la semilla oficial tocando únicamente la clave `treepod_glamping_state_v2`.
+2. **Manualmente desde el navegador (DevTools):**
+   - Abrí las herramientas de desarrollador (`F12`) → pestaña **Application / Aplicación** → **Local Storage**.
+   - Eliminá la clave `treepod_glamping_state_v2` (o ejecutá `localStorage.removeItem('treepod_glamping_state_v2')` en la Consola) y recargá la página (`F5`).
 
-## 🛡️ 7. Cumplimiento de las Normas Estrictas de Entrega Kodarvia
-
-Este proyecto implementa rigurosamente los estándares oficiales de entrega de Kodarvia:
-
-1. **Etiqueta Viewport Móvil de 360 px:**
-   - Cabecera HTML configurada con `<meta name="viewport" content="width=device-width, initial-scale=1.0, minimum-scale=1.0">` y estilos CSS con `min-width: 360px`.
-   - Diseño responsivo probado para evitar scroll horizontal, cortes de texto o desbordamiento en pantallas móviles estrechas desde 360 px.
-2. **Datos Sintéticos con `@example.com`:**
-   - Todos los huéspedes ficticios cuentan con correos de prueba terminados en `@example.com` (`matias.silva@example.com`, `camila.morales@example.com`, `ignacio.krause@example.com`, `valentina.soto@example.com`).
-   - Nombres de fantasía y proveedores locales ficticios sin exposición de datos personales reales.
-3. **Advertencia en Pantalla de Acceso Local por Rol sin Contraseña:**
-   - Banner visible fijado en la cabecera:  
-     *«Modo demostración: Acceso local por rol sin verificación de identidad (sin contraseña para evaluación técnica). Datos 100% sintéticos (@example.com).»*
-4. **Repositorio Limpio:**
-   - La carpeta del proyecto contiene única y exclusivamente dos archivos:
-     - `index.html` (SPA completa con todo el código, librerías por CDN y lógica).
-     - `README.md` (documentación exhaustiva del negocio y técnica).
-5. **Persistencia Segura («Guardar primero, avisar después»):**
-   - El estado se mantiene íntegro en memoria ante cualquier saturación de `localStorage`, evitando la pérdida de información en formularios o rotura de stock.
+### Cómo reemplazar o migrar datos (respaldos v1 / v2)
+- Pulsá **`↓ JSON`** para descargar una copia completa de respaldo (`schemaVersion: 2`).
+- Pulsá **`↑ Importar`** para cargar un respaldo `v2` o una copia legacy **`v1`** (`schemaVersion: 1`, sin eventos ni comandos): el motor valida toda la integridad referencial y migra a `v2` (`revision: 1`, `eventos: []`, `comandos: []`) preservando IDs y cantidades antes de confirmar el reemplazo. Las copias truncadas, con IDs duplicados o referencias inexistentes se rechazan sin restauración parcial.
 
 ---
 
-## 🚀 8. Cómo Abrir la Aplicación
+## 🔐 6. Cómo cambiar o activar la clave del Panel de Administración
 
-No requiere instalar Node.js, compiladores ni servidores locales:
-1. Haz doble clic directamente en el archivo:
-   `C:\Users\panba\OneDrive\Escritorio\PROYECTOS\TreePodGlamping\index.html`
-2. Se abrirá de inmediato en cualquier navegador web moderno (Google Chrome, Microsoft Edge, Firefox o Safari).
+Por requisito del encargo, el acceso por roles arranca **sin contraseña** para facilitar la evaluación local (`DEFAULT_PANEL_ACCESS_KEY = ''`). Si el negocio o un evaluador desea proteger el ingreso a la vista **Administración** con una clave local, existen dos formas:
+
+1. **En el código (`app.js`, línea 19):**
+   Cambiá el valor de la constante:
+   ```js
+   const DEFAULT_PANEL_ACCESS_KEY = 'TREEPOD-2026';
+   ```
+2. **En caliente desde la consola del navegador (sin tocar archivos):**
+   - Activar o cambiar clave:
+     ```js
+     localStorage.setItem('treepod_panel_access_key', 'MI-NUEVA-CLAVE');
+     location.reload();
+     ```
+   - Volver al acceso abierto sin contraseña:
+     ```js
+     localStorage.removeItem('treepod_panel_access_key');
+     location.reload();
+     ```
+
+*(Nota: al igual que los perfiles locales, esta clave opera solo en el navegador local y no reemplaza un sistema de autenticación en servidor).*
 
 ---
-*TreePod Glamping · Valle Las Trancas, Ñuble, Chile · Kodarvia 2026*
+
+## 📐 7. Caso resuelto oficial (Desayuno cordillerano · $14.000 CLP)
+
+| Insumo | Merma | Cantidad | Costo Unit. | Costo Base | Costo c/Merma |
+|---|---|---|---|---|---|
+| Harina seleccionada | Envasados (0%) | 0,15 kg | $1.100/kg | $165 | $165 |
+| Huevos de campo | Frescos (5%) | 2 un | $220/un | $440 | $462 |
+| Queso chanco | Frescos (5%) | 0,06 kg | $9.000/kg | $540 | $567 |
+| Jamón artesanal | Frescos (5%) | 0,05 kg | $11.000/kg | $550 | $577,50 |
+| Mermelada casera | Envasados (0%) | 0,04 kg | $4.000/kg | $160 | $160 |
+| Palta hass | Frescos (5%) | 0,5 un | $1.600/un | $800 | $840 |
+| Fruta fresca | Frescos (5%) | 0,15 kg | $2.000/kg | $300 | $315 |
+| Cápsula de café | Envasados (0%) | 2 un | $450/un | $900 | $900 |
+| Jugo natural | Envasados (0%) | 0,3 L | $1.500/L | $450 | $450 |
+| Leche fresca | Frescos (5%) | 0,1 L | $1.100/L | $110 | $115,50 |
+| **Subtotal insumos** | — | — | — | **$4.415** | **$4.552** |
+| **Mano de obra (15 min)** | $6.000/h ($100/min) | 15 min | $100/min | **$1.500** | **$1.500** |
+| **COSTO TOTAL** | — | — | — | **$5.915** | **$6.052** |
+| **MARGEN sobre $14.000** | — | — | — | **57,8%** | **56,8%** |
+
+---
+*TreePod Glamping · Valle Las Trancas, Chile · Kodarvia 2026*
