@@ -44,7 +44,7 @@
       ['insumos', `Insumos (${state.insumos.length})`],
       ['compras', `Compras 3 días (${comprasSugeridas.length})`],
       ['metricas', 'Métricas 6 meses'],
-      ['estadias', 'Estadías & Cobros'],
+      ['estadias', `Estadías (${(state.estadias || state.domos).length}) & Cobros`],
       ['auditoria', 'Trazabilidad & Pruebas']
     ];
 
@@ -81,7 +81,7 @@
         h('div', { className: 'flex flex-col lg:flex-row lg:items-center justify-between gap-3 pb-4 border-b border-pergamino-dark' },
           h('div', null,
             h('span', { className: 'text-[11px] font-bold uppercase tracking-wider text-siena bg-siena/10 px-2.5 py-1 rounded-full' },
-              `Administración · Revisión v${state.revision} · ${state.pedidos.length} encargos`
+              `Administración · Revisión v${state.revision} · ${(state.estadias || state.domos).length} estadías · ${state.pedidos.length} encargos`
             ),
             h('h2', { className: 'text-xl sm:text-2xl font-bold font-heading text-bosque mt-1' }, 'Gestión de Costos, Despensa y Rentabilidad')
           ),
@@ -301,7 +301,7 @@
             )
           ),
           h('div', { className: 'flex items-center gap-2 text-xs' },
-            h('button', { type: 'button', onClick: onExportCSV, className: 'px-3 py-1.5 rounded-lg bg-pergamino border border-pergamino-dark font-bold' }, 'Exportar CSV'),
+            h('button', { type: 'button', onClick: () => onExportCSV(filtroMes || null), className: 'px-3 py-1.5 rounded-lg bg-pergamino border border-pergamino-dark font-bold' }, 'Exportar CSV'),
             h('button', { type: 'button', onClick: onExportJSON, className: 'px-3 py-1.5 rounded-lg bg-bosque text-pergamino font-bold' }, 'Exportar JSON')
           )
         ),
@@ -478,7 +478,7 @@
 
       reprogDraft && h('div', { className: 'fixed inset-0 z-50 flex items-center justify-center p-3 bg-carbon/60' },
         h('div', { className: 'bg-white rounded-2xl max-w-sm w-full p-5 shadow-refugio-lg border border-pergamino-dark space-y-3' },
-          h('h3', { className: 'text-base font-bold font-heading text-bosque' }, `Reprogramar ${reprogDraft.domo.nombre}`),
+          h('h3', { className: 'text-base font-bold font-heading text-bosque' }, `Reprogramar ${reprogDraft.estadia.id} (${reprogDraft.estadia.domoNombre || reprogDraft.estadia.nombre})`),
           h('div', null,
             h('label', { className: 'text-xs font-bold block mb-1' }, 'Nueva llegada'),
             h('input', { type: 'date', value: reprogDraft.checkIn, onChange: (e) => setReprogDraft({ ...reprogDraft, checkIn: e.target.value }), className: 'w-full p-2 rounded-xl border border-pergamino-dark text-sm' })
@@ -495,7 +495,12 @@
                 const res = dispatchCmd({
                   id: 'CMD-REPROG-' + Date.now(), tipo: 'REPROGRAMAR_ESTADIA',
                   actor: 'admin.refugio@example.com', revisionEsperada: state.revision,
-                  datos: { domoId: reprogDraft.domo.id, checkIn: reprogDraft.checkIn, checkOut: reprogDraft.checkOut }
+                  datos: {
+                    estadiaId: reprogDraft.estadia.domoId ? reprogDraft.estadia.id : null,
+                    domoId: reprogDraft.estadia.domoId || reprogDraft.estadia.id,
+                    checkIn: reprogDraft.checkIn,
+                    checkOut: reprogDraft.checkOut
+                  }
                 });
                 if (res.ok) setReprogDraft(null);
               },

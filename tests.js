@@ -59,10 +59,11 @@
     const tests = [
       {
         id: 'T01',
-        name: 'Semilla oficial: 60 encargos, 24 insumos, 6 comandos (5 aplicados + 1 rechazado), 2 propuestas',
+        name: 'Semilla oficial: 22 estadías, 60 encargos, 24 insumos, 6 comandos (5 aplicados + 1 rechazado), 2 propuestas',
         fn() {
           const s = Seed.createInitialSeed();
           assertEq(s.domos.length, 4, 'Debe haber 4 domos');
+          assertEq(s.estadias.length, 22, 'Debe haber 22 estadías en la semilla');
           assertEq(s.insumos.length, 24, 'Debe haber 24 insumos');
           assertEq(s.extras.length, 5, 'Debe haber 5 extras');
           assertEq(s.pedidos.length, 60, 'Debe haber 60 encargos en la semilla');
@@ -73,7 +74,7 @@
           assertEq(s.propuestas.length, 2, '2 propuestas iniciales');
           assertEq(s.propuestas.filter(p => p.decision === 'PENDIENTE').length, 1, '1 propuesta pendiente');
           assertEq(s.propuestas.filter(p => p.decision === 'RECHAZADA').length, 1, '1 propuesta rechazada');
-          assert(s.domos.every(d => d.email.endsWith('@example.com')), 'Correos sintéticos @example.com');
+          assert(s.estadias.every(e => e.email.endsWith('@example.com')), 'Correos sintéticos @example.com en las 22 estadías');
           const chk = Domain.validarIntegridadEstado(s);
           assert(chk.ok, 'Integridad referencial de semilla falló: ' + chk.error);
         }
@@ -343,6 +344,7 @@
           const v1 = {
             schemaVersion: 1,
             domos: s.domos,
+            estadias: s.estadias,
             insumos: s.insumos,
             extras: s.extras,
             pedidos: s.pedidos.slice(0, 5)
@@ -353,6 +355,7 @@
           assertEq(m.state.revision, 1, 'Revisión inicializada en 1');
           assertEq(m.state.eventos.length, 0, 'Eventos vacíos');
           assertEq(m.state.comandos.length, 0, 'Comandos vacíos');
+          assertEq(m.state.estadias.length, 22, 'Conserva las 22 estadías');
           assertEq(m.state.pedidos.length, 5, 'Conserva pedidos e ids');
 
           // Copia truncada
@@ -371,7 +374,7 @@
       },
       {
         id: 'T13',
-        name: 'Conciliación de métricas y denominador cero muestra null (Sin datos, nunca 0%)',
+        name: 'Conciliación, CSV filtrado, precios históricos congelados, ajuste vinculado y Sin datos',
         fn() {
           const s = Seed.createInitialSeed();
           const met = Domain.calcularMetricas(s, Seed.DEFAULT_TODAY, null);
@@ -379,12 +382,70 @@
           assertEq(met.serie6Meses.length, 6, 'Serie de 6 meses exacta');
           assertEq(met.top5Insumos.length, 5, 'Top 5 insumos');
 
+          // CSV filtrado por mes concilia con métricas del mismo mes
+          const metOct = Domain.calcularMetricas(s, Seed.DEFAULT_TODAY, '2026-10');
+          const csvOctLines = Domain.exportarPedidosCSV(s, '2026-10').split('\n').length - 1;
+          assertEq(csvOctLines, metOct.conciliacion.pedidosAnalizados, 'CSV filtrado debe coincidir con registros del mes');
+
+          // Cambiar precio vigente no altera encargos ya confirmados
+          const confAntes = s.pedidos.find(p => p.estado === 'confirmado' && p.extraId === 'extra_desayuno');
+          const rPrecio = Domain.ejecutarComando(s, {
+            id: 'TEST-FREEZE-01', tipo: 'ACTUALIZAR_PRECIO_EXTRA', actor: 'admin.refugio@example.com',
+            revisionEsperada: s.revision, datos: { extraId: 'extra_desayuno', precioCLP: 18000 }
+          }, { nowISO: FIXED_CLOCK });
+          assert(rPrecio.ok);
+          const confDespues = rPrecio.state.pedidos.find(p => p.id === confAntes.id);
+          assertEq(confDespues.totalCLP, confAntes.totalCLP, 'Precio histórico confirmado queda congelado');
+
+          // Aprobar propuesta por actor distinto crea ajuste vinculado sin borrar antecedentes
+          const rProp = Domain.ejecutarComando(rPrecio.state, {
+            id: 'TEST-PROP-APP', tipo: 'DECIDIR_PROPUESTA', actor: 'admin.refugio@example.com',
+            revisionEsperada: rPrecio.state.revision, datos: { propuestaId: 'PROP-001', decision: 'APROBADA', motivo: 'OK' }
+          }, { nowISO: FIXED_CLOCK });
+          assert(rProp.ok && rProp.state.ajustes.length === rPrecio.state.ajustes.length + 1, 'Aprobar propuesta crea ajuste vinculado');
+
           // Estado vacío -> denominadores en 0 deben devolver null ("Sin datos"), nunca 0%
           const vacio = { ...s, pedidos: [] };
           const metVacio = Domain.calcularMetricas(vacio, Seed.DEFAULT_TODAY, null);
           assertEq(metVacio.margenGlobal, null, 'Margen global sin datos debe ser null');
           assertEq(metVacio.promedioExtrasPorEstadia, null, 'Promedio extras sin datos debe ser null');
           assertEq(Domain.formatPct(metVacio.margenGlobal), 'Sin datos', 'Formateo devuelve Sin datos');
+        }
+      },
+      {
+        id: 'T14',
+        name: '22 estadías distribuidas en ±6 semanas sin solapamientos por domo y encargos dentro de rango',
+        fn() {
+          const s = Seed.createInitialSeed();
+          const minDate = Domain.addDaysISO(Seed.DEFAULT_TODAY, -42); // -6 semanas
+          const maxDate = Domain.addDaysISO(Seed.DEFAULT_TODAY, 42);  // +6 semanas
+          assertEq(s.estadias.length, 22, 'Exactamente 22 estadías');
+          assertEq(s.estadias.filter(e => e.estadoEstadia === 'finalizada').length, 10, '10 estadías pasadas');
+          assertEq(s.estadias.filter(e => e.estadoEstadia === 'activa').length, 4, '4 estadías activas');
+          assertEq(s.estadias.filter(e => e.estadoEstadia === 'futura').length, 8, '8 estadías futuras');
+
+          // Todas dentro de ±6 semanas y sin solapamientos por domo
+          s.estadias.forEach(e => {
+            assert(e.checkIn >= minDate && e.checkOut <= maxDate, `Estadía ${e.id} fuera de ventana ±6 semanas`);
+          });
+          [1, 2, 3, 4].forEach(domoId => {
+            const delDomo = s.estadias.filter(e => e.domoId === domoId).sort((a, b) => a.checkIn.localeCompare(b.checkIn));
+            assert(delDomo.length >= 5, `Domo ${domoId} tiene ocupación histórica, activa y futura`);
+            for (let i = 1; i < delDomo.length; i++) {
+              assert(delDomo[i].checkIn >= delDomo[i - 1].checkOut, `Solapamiento en Domo ${domoId}: ${delDomo[i - 1].id} y ${delDomo[i].id}`);
+            }
+          });
+
+          // Todo encargo con estadiaId debe caer dentro de [checkIn, checkOut] de su estadía
+          const estMap = {};
+          s.estadias.forEach(e => { estMap[e.id] = e; });
+          const vinculados = s.pedidos.filter(p => p.estadiaId);
+          assert(vinculados.length >= 36, 'Al menos 36 encargos vinculados a las 22 estadías');
+          vinculados.forEach(p => {
+            const est = estMap[p.estadiaId];
+            assert(est && p.fechaServicio >= est.checkIn && p.fechaServicio <= est.checkOut,
+              `Encargo ${p.id} (${p.fechaServicio}) fuera del rango de ${p.estadiaId}`);
+          });
         }
       }
     ];

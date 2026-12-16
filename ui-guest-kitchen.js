@@ -30,17 +30,17 @@
   }
 
   // --- Modal para crear nuevo encargo (conserva borrador si localStorage falla) ---
-  function ModalNuevoPedido({ extra, domo, state, fechaOperativa, dispatchCmd, onClose }) {
-    const defaultDate = domo.checkIn <= fechaOperativa && fechaOperativa <= domo.checkOut
-      ? D.addDaysISO(fechaOperativa, 1) <= domo.checkOut ? D.addDaysISO(fechaOperativa, 1) : fechaOperativa
-      : domo.checkIn;
+  function ModalNuevoPedido({ extra, estadia, state, fechaOperativa, dispatchCmd, onClose }) {
+    const defaultDate = estadia.checkIn <= fechaOperativa && fechaOperativa <= estadia.checkOut
+      ? D.addDaysISO(fechaOperativa, 1) <= estadia.checkOut ? D.addDaysISO(fechaOperativa, 1) : fechaOperativa
+      : estadia.checkIn;
     const defaultHora = extra.id === 'extra_desayuno' ? '09:00'
       : extra.id === 'extra_parrilla' ? '19:30'
       : extra.id === 'extra_tinaja' ? '20:00' : '15:00';
 
     const [fecha, setFecha] = useState(defaultDate);
     const [hora, setHora] = useState(defaultHora);
-    const [cantidadPax, setCantidadPax] = useState(extra.unidadPrecio === 'por_persona' ? domo.pax : 1);
+    const [cantidadPax, setCantidadPax] = useState(extra.unidadPrecio === 'por_persona' ? estadia.pax : 1);
     const [notas, setNotas] = useState('');
     const [errorMsg, setErrorMsg] = useState(null);
     const [pendingCmdId, setPendingCmdId] = useState(() => 'CMD-' + Date.now() + '-' + Math.floor(Math.random() * 900));
@@ -55,10 +55,11 @@
       const res = dispatchCmd({
         id: pendingCmdId,
         tipo: 'CREAR_ENCARGO',
-        actor: domo.email,
+        actor: estadia.email,
         revisionEsperada: state.revision,
         datos: {
-          domoId: domo.id,
+          domoId: estadia.domoId || estadia.id,
+          estadiaId: estadia.domoId ? estadia.id : null,
           extraId: extra.id,
           cantidadPax: Number(cantidadPax),
           fechaServicio: fecha,
@@ -82,9 +83,9 @@
       h('div', { className: 'bg-white rounded-2xl max-w-lg w-full p-5 shadow-refugio-lg border border-pergamino-dark max-h-[92vh] overflow-y-auto' },
         h('div', { className: 'flex items-start justify-between gap-2 pb-3 border-b border-pergamino-dark' },
           h('div', null,
-            h('span', { className: 'text-xs font-bold uppercase text-siena' }, `Pedido para ${domo.nombre}`),
+            h('span', { className: 'text-xs font-bold uppercase text-siena' }, `Pedido para ${estadia.domoNombre || estadia.nombre} · ${estadia.id}`),
             h('h3', { className: 'text-lg font-bold font-heading text-bosque' }, extra.nombre),
-            h('p', { className: 'text-xs text-carbon-muted' }, `Estadía válida: ${domo.checkIn} al ${domo.checkOut}`)
+            h('p', { className: 'text-xs text-carbon-muted' }, `Estadía válida: ${estadia.checkIn} al ${estadia.checkOut}`)
           ),
           h('button', { type: 'button', onClick: onClose, className: 'px-2 py-1 text-sm font-bold text-carbon-muted hover:text-carbon rounded-lg', 'aria-label': 'Cerrar' }, '✕')
         ),
@@ -157,9 +158,14 @@
   // --- VISTA 1: HUÉSPED ---
   function GuestView({ state, selectedDomoId, setSelectedDomoId, fechaOperativa, dispatchCmd }) {
     const [modalExtra, setModalExtra] = useState(null);
+    const [selectedEstadiaId, setSelectedEstadiaId] = useState(null);
     const [fechaConsulta, setFechaConsulta] = useState(D.addDaysISO(fechaOperativa, 1));
-    const domo = state.domos.find(d => d.id === selectedDomoId) || state.domos[0];
-    const pedidosDomo = state.pedidos.filter(p => p.domoId === domo.id);
+    const estadias = state.estadias || [];
+    const estadia = D.resolverEstadia(state, selectedEstadiaId, selectedDomoId) || state.domos[0];
+    const domoActivoId = estadia.domoId || estadia.id;
+    const pedidosDomo = state.pedidos.filter(p =>
+      estadia.domoId ? p.estadiaId === estadia.id : p.domoId === estadia.id
+    );
     const extrasMap = {};
     state.extras.forEach(e => { extrasMap[e.id] = e; });
 
@@ -173,11 +179,16 @@
       dispatchCmd({
         id: 'CMD-CANC-' + Date.now(),
         tipo: 'CANCELAR_ENCARGO',
-        actor: domo.email,
+        actor: estadia.email,
         revisionEsperada: state.revision,
         datos: { pedidoId: pedido.id }
       });
     };
+
+    const badgeEst = estadia.estadoEstadia === 'cancelada' ? 'Estadía cancelada'
+      : estadia.estadoEstadia === 'futura' ? 'Estadía futura · Datos de ejemplo'
+      : estadia.estadoEstadia === 'finalizada' ? 'Estadía finalizada · Historial'
+      : 'Estadía activa · Datos de ejemplo';
 
     return h('div', { className: 'space-y-6' },
       // Cabecera de estadía activa
@@ -185,24 +196,38 @@
         h('div', { className: 'flex flex-col md:flex-row md:items-center justify-between gap-4 pb-4 border-b border-pergamino-dark' },
           h('div', null,
             h('span', { className: 'text-[11px] font-bold uppercase tracking-wider text-siena bg-siena/10 px-2.5 py-1 rounded-full' },
-              domo.estadoEstadia === 'cancelada' ? 'Estadía cancelada' : 'Estadía activa · Datos de ejemplo'
+              `${estadia.id} · ${badgeEst}`
             ),
-            h('h2', { className: 'text-xl sm:text-2xl font-bold font-heading text-bosque mt-1' }, domo.nombre),
+            h('h2', { className: 'text-xl sm:text-2xl font-bold font-heading text-bosque mt-1' }, estadia.domoNombre || estadia.nombre),
             h('p', { className: 'text-xs sm:text-sm text-carbon-muted mt-0.5' },
-              `${domo.huespedes} (${domo.pax} pers.) · `,
-              h('span', { className: 'font-mono text-xs text-siena' }, domo.email)
+              `${estadia.huespedes} (${estadia.pax} pers.) · `,
+              h('span', { className: 'font-mono text-xs text-siena' }, estadia.email)
             ),
             h('p', { className: 'text-xs text-carbon-muted mt-1' },
-              `Llegada: ${domo.checkIn} · Salida: ${domo.checkOut} · Sin pagos online (se cobra en el check-out)`
+              `Llegada: ${estadia.checkIn} · Salida: ${estadia.checkOut} · Sin pagos online (se cobra en el check-out)`
             )
           ),
-          h('div', { className: 'flex flex-col gap-1.5' },
-            h('span', { className: 'text-[11px] font-bold uppercase text-carbon-muted' }, 'Elegí tu domo:'),
+          h('div', { className: 'flex flex-col gap-2' },
+            h('span', { className: 'text-[11px] font-bold uppercase text-carbon-muted' }, 'Elegí tu domo (estadía activa):'),
             h('div', { className: 'grid grid-cols-2 sm:grid-cols-4 gap-1.5 bg-pergamino p-1 rounded-xl border border-pergamino-dark' },
               state.domos.map(d => h('button', {
-                key: d.id, type: 'button', onClick: () => setSelectedDomoId(d.id),
-                className: `px-2.5 py-1.5 text-xs font-bold rounded-lg transition-all ${d.id === domo.id ? 'bg-bosque text-pergamino shadow-xs' : 'text-carbon-muted hover:bg-white'}`
+                key: d.id, type: 'button',
+                onClick: () => { setSelectedDomoId(d.id); setSelectedEstadiaId(d.estadiaActivaId || null); },
+                className: `px-2.5 py-1.5 text-xs font-bold rounded-lg transition-all ${d.id === domoActivoId && estadia.estadoEstadia === 'activa' ? 'bg-bosque text-pergamino shadow-xs' : 'text-carbon-muted hover:bg-white'}`
               }, `Domo ${d.numero}`))
+            ),
+            estadias.length > 0 && h('select', {
+              'aria-label': 'Seleccionar entre las 22 estadías',
+              value: estadia.id,
+              onChange: (e) => {
+                const chosen = estadias.find(x => x.id === e.target.value);
+                if (chosen) { setSelectedEstadiaId(chosen.id); setSelectedDomoId(chosen.domoId); }
+              },
+              className: 'text-xs font-semibold text-bosque bg-pergamino/50 border border-pergamino-dark rounded-lg px-2.5 py-1.5'
+            },
+              estadias.map(es => h('option', { key: es.id, value: es.id },
+                `${es.id} · Domo ${es.domoId} · ${es.checkIn}→${es.checkOut} (${es.estadoEstadia})`
+              ))
             )
           )
         ),
@@ -273,7 +298,7 @@
       h('section', { className: 'bg-white rounded-2xl p-5 shadow-refugio border border-pergamino-dark' },
         h('div', { className: 'flex items-center justify-between gap-2 mb-4' },
           h('div', null,
-            h('h3', { className: 'text-lg font-bold font-heading text-bosque' }, `Mis Encargos · ${domo.nombre}`),
+            h('h3', { className: 'text-lg font-bold font-heading text-bosque' }, `Mis Encargos · ${estadia.domoNombre || estadia.nombre} (${estadia.id})`),
             h('p', { className: 'text-xs text-carbon-muted' }, 'Seguimiento en vivo de todos los servicios de tu estadía.')
           ),
           h('span', { className: 'text-xs font-bold bg-pergamino px-2.5 py-1 rounded-full border border-pergamino-dark' }, `${pedidosDomo.length} registros`)
@@ -325,7 +350,7 @@
 
       modalExtra && h(ModalNuevoPedido, {
         extra: modalExtra,
-        domo,
+        estadia,
         state,
         fechaOperativa,
         dispatchCmd,
@@ -355,7 +380,7 @@
         tipo,
         actor: 'cocina.refugio@example.com',
         revisionEsperada: state.revision,
-        datos: { pedidoId, omitirValidacionAnticipacion: tipo === 'CONFIRMAR_ENCARGO' }
+        datos: { pedidoId }
       });
     };
 
@@ -443,6 +468,7 @@
               pedidosDia.map(p => {
                 const ex = extrasMap[p.extraId];
                 const domo = domosMap[p.domoId];
+                const est = D.resolverEstadia(state, p.estadiaId, p.domoId);
                 return h('div', { key: p.id, className: 'p-4 rounded-xl border border-pergamino-dark bg-pergamino/25 flex flex-col md:flex-row md:items-center justify-between gap-3' },
                   h('div', { className: 'flex items-start gap-3' },
                     h('div', { className: 'bg-bosque text-pergamino font-mono text-sm font-bold px-3 py-2 rounded-xl text-center min-w-[66px]' }, p.horaServicio),
@@ -452,7 +478,7 @@
                         h(StatusBadge, { estado: p.estado }),
                         h('span', { className: 'text-xs font-bold bg-siena/10 text-siena px-2 py-0.5 rounded-full' }, domo ? domo.nombre : `Domo ${p.domoId}`)
                       ),
-                      h('p', { className: 'text-xs text-carbon-muted mt-0.5' }, `${p.id} · ${p.cantidadPax} ${ex && ex.unidadPrecio === 'por_persona' ? 'personas' : 'servicio'} · ${domo ? domo.huespedes : ''}`),
+                      h('p', { className: 'text-xs text-carbon-muted mt-0.5' }, `${p.id}${p.estadiaId ? ' · ' + p.estadiaId : ''} · ${p.cantidadPax} ${ex && ex.unidadPrecio === 'por_persona' ? 'personas' : 'servicio'} · ${est ? est.huespedes : ''}`),
                       p.notas && h('p', { className: 'text-xs text-siena-dark mt-1 font-medium' }, `Nota: ${p.notas}`)
                     )
                   ),

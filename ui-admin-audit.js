@@ -5,6 +5,7 @@
   'use strict';
 
   const h = React.createElement;
+  const { useState } = React;
   const D = root.TreePodDomain;
   const { StatusBadge } = root.TreePodGuestKitchen;
 
@@ -14,45 +15,74 @@
     simulateStorageFailure, setSimulateStorageFailure,
     probarMigracionV1, probarCopiaInvalida, backupMsg
   }) {
+    const [filtroEstadia, setFiltroEstadia] = useState('todas');
+    const estadiasAll = state.estadias || state.domos;
+    const estadiasFiltradas = filtroEstadia === 'todas'
+      ? estadiasAll
+      : estadiasAll.filter(e => (e.estadoEstadia || 'activa') === filtroEstadia);
+
     return h(React.Fragment, null,
-      // ==================== TAB 5: ESTADÍAS, REPROGRAMACIÓN & COBROS ====================
+      // ==================== TAB 5: ESTADÍAS (22 EN ±6 SEMANAS), REPROGRAMACIÓN & COBROS ====================
       tab === 'estadias' && h('div', { className: 'space-y-5' },
         h('section', { className: 'bg-white rounded-2xl p-5 shadow-refugio border border-pergamino-dark' },
-          h('h3', { className: 'text-lg font-bold font-heading text-bosque mb-1' }, 'Estadías de Domos · Reprogramación y Regla de Extras'),
-          h('p', { className: 'text-xs text-carbon-muted mb-4' }, 'Al reprogramar una estadía, los extras fuera del nuevo rango se señalan sin borrarse ni duplicar sus cargos. Al cancelar la estadía se aplica la regla de 24 h a cada extra.'),
-          h('div', { className: 'grid grid-cols-1 md:grid-cols-2 gap-4' },
-            state.domos.map(domo => {
-              const pDomo = state.pedidos.filter(p => p.domoId === domo.id && p.estado !== 'cancelado');
-              const afect = pDomo.filter(p => p.afectadoPorReprogramacion);
-              return h('div', { key: domo.id, className: 'p-4 rounded-xl bg-pergamino/40 border border-pergamino-dark space-y-2' },
+          h('div', { className: 'flex flex-col sm:flex-row sm:items-center justify-between gap-3 mb-4' },
+            h('div', null,
+              h('h3', { className: 'text-lg font-bold font-heading text-bosque' }, `Estadías de los 4 Domos (${estadiasAll.length} en ±6 semanas)`),
+              h('p', { className: 'text-xs text-carbon-muted' }, 'Al reprogramar una estadía, los extras fuera del nuevo rango se señalan sin borrarse ni duplicar sus cargos. Al cancelar se aplica la regla de 24 h.')
+            ),
+            h('div', { className: 'flex flex-wrap gap-1 bg-pergamino p-1 rounded-xl border border-pergamino-dark text-xs font-bold' },
+              [
+                ['todas', `Todas (${estadiasAll.length})`],
+                ['activa', `Activas (${estadiasAll.filter(e => e.estadoEstadia === 'activa').length})`],
+                ['futura', `Futuras (${estadiasAll.filter(e => e.estadoEstadia === 'futura').length})`],
+                ['finalizada', `Finalizadas (${estadiasAll.filter(e => e.estadoEstadia === 'finalizada').length})`]
+              ].map(([id, lbl]) => h('button', {
+                key: id, type: 'button', onClick: () => setFiltroEstadia(id),
+                className: `px-2.5 py-1 rounded-lg ${filtroEstadia === id ? 'bg-bosque text-pergamino' : 'text-carbon-muted hover:bg-white'}`
+              }, lbl))
+            )
+          ),
+          h('div', { className: 'grid grid-cols-1 md:grid-cols-2 gap-3 max-h-[34rem] overflow-y-auto pr-1' },
+            estadiasFiltradas.map(est => {
+              const pEst = state.pedidos.filter(p => (est.domoId ? p.estadiaId === est.id : p.domoId === est.id) && p.estado !== 'cancelado');
+              const afect = pEst.filter(p => p.afectadoPorReprogramacion);
+              const badgeCls = est.estadoEstadia === 'activa' ? 'bg-emerald-100 text-emerald-900'
+                : est.estadoEstadia === 'futura' ? 'bg-sky-100 text-sky-900'
+                : est.estadoEstadia === 'cancelada' ? 'bg-rose-100 text-rose-900'
+                : 'bg-pergamino-dark text-carbon-muted';
+              return h('div', { key: est.id, className: 'p-3.5 rounded-xl bg-pergamino/40 border border-pergamino-dark space-y-2' },
                 h('div', { className: 'flex justify-between items-start gap-2' },
                   h('div', null,
-                    h('strong', { className: 'text-base font-heading text-bosque block' }, domo.nombre),
-                    h('span', { className: 'text-xs text-carbon-muted block' }, `${domo.huespedes} · ${domo.email}`),
-                    h('span', { className: 'text-xs font-bold text-siena block mt-1' }, `Rango: ${domo.checkIn} al ${domo.checkOut} (${domo.estadoEstadia || 'activa'})`)
+                    h('div', { className: 'flex flex-wrap items-center gap-1.5' },
+                      h('span', { className: 'font-mono text-xs font-bold text-siena' }, est.id),
+                      h('strong', { className: 'text-sm font-heading text-bosque' }, est.domoNombre || est.nombre),
+                      h('span', { className: `text-[10px] font-bold uppercase px-2 py-0.5 rounded-full ${badgeCls}` }, est.estadoEstadia || 'activa')
+                    ),
+                    h('span', { className: 'text-xs text-carbon-muted block mt-0.5' }, `${est.huespedes} (${est.pax} pers.) · ${est.email}`),
+                    h('span', { className: 'text-xs font-bold text-siena block mt-0.5' }, `${est.checkIn} al ${est.checkOut} · ${pEst.length} extra(s)`)
                   ),
-                  afect.length > 0 && h('span', { className: 'text-[11px] font-bold bg-alerta text-white px-2 py-0.5 rounded-full' }, `${afect.length} afectado(s)`)
+                  afect.length > 0 && h('span', { className: 'text-[11px] font-bold bg-alerta text-white px-2 py-0.5 rounded-full shrink-0' }, `${afect.length} afectado(s)`)
                 ),
                 h('div', { className: 'flex flex-wrap gap-2 pt-1' },
                   h('button', {
                     type: 'button',
-                    onClick: () => setReprogDraft({ domo, checkIn: domo.checkIn, checkOut: domo.checkOut }),
-                    className: 'px-3 py-1.5 rounded-lg bg-bosque text-pergamino text-xs font-bold'
+                    onClick: () => setReprogDraft({ estadia: est, checkIn: est.checkIn, checkOut: est.checkOut }),
+                    className: 'px-2.5 py-1 rounded-lg bg-bosque text-pergamino text-xs font-bold'
                   }, 'Reprogramar fechas'),
-                  domo.estadoEstadia !== 'cancelada' && h('button', {
+                  est.estadoEstadia !== 'cancelada' && est.estadoEstadia !== 'finalizada' && h('button', {
                     type: 'button',
                     onClick: () => {
-                      if (window.confirm(`¿Cancelar la estadía de ${domo.nombre}? Sus extras pendientes se cancelarán aplicando la regla de 24 h.`)) {
+                      if (window.confirm(`¿Cancelar la estadía ${est.id} (${est.domoNombre || est.nombre})? Sus extras pendientes se cancelarán aplicando la regla de 24 h.`)) {
                         dispatchCmd({
                           id: 'CMD-CANC-STAY-' + Date.now(),
                           tipo: 'CANCELAR_ESTADIA',
                           actor: 'admin.refugio@example.com',
                           revisionEsperada: state.revision,
-                          datos: { domoId: domo.id }
+                          datos: { estadiaId: est.domoId ? est.id : null, domoId: est.domoId || est.id }
                         });
                       }
                     },
-                    className: 'px-3 py-1.5 rounded-lg bg-white border border-alerta/40 text-alerta text-xs font-bold'
+                    className: 'px-2.5 py-1 rounded-lg bg-white border border-alerta/40 text-alerta text-xs font-bold'
                   }, 'Cancelar estadía')
                 )
               );
@@ -114,7 +144,7 @@
             h('button', {
               type: 'button', onClick: ejecutarSuitePruebas,
               className: 'px-4 py-2 rounded-xl bg-bosque hover:bg-bosque-dark text-pergamino text-xs font-bold shrink-0'
-            }, '▶ Ejecutar 13 pruebas ahora')
+            }, '▶ Ejecutar 14 pruebas ahora')
           ),
           testReport && h('div', { className: 'mt-4 space-y-2' },
             h('div', { className: `p-3 rounded-xl text-xs font-bold border ${testReport.failed === 0 ? 'bg-emerald-50 text-emerald-900 border-emerald-300' : 'bg-alerta-bg text-alerta border-alerta'}` },

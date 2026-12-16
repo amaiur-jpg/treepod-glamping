@@ -14,7 +14,7 @@
   const {
     STORAGE_KEY, TRANSICIONES_VALIDAS, stableStringify, clone, round2, roundMoney,
     formatCLP, parseDateISO, calcularCostosExtra, factorMultiplicador, calcularCupoFecha,
-    validarAnticipacion, validarTemporadaYTinaja, validarRangoEstadia, verificarStockParaExtra
+    validarAnticipacion, validarTemporadaYTinaja, validarRangoEstadia, resolverEstadia, verificarStockParaExtra
   } = D;
 
   // --- Motor de Comandos (Idempotencia + Revisión esperada + Eventos + Persistencia segura) ---
@@ -90,7 +90,7 @@
 
     // --- Dispatch por tipo de comando ---
     if (comando.tipo === 'CREAR_ENCARGO') {
-      const estadia = next.domos.find(d => d.id === Number(datos.domoId));
+      const estadia = resolverEstadia(next, datos.estadiaId, datos.domoId);
       const extra = next.extras.find(e => e.id === datos.extraId);
       if (!estadia) return rechazar('STAY_NOT_FOUND', 'No existe la estadía indicada.');
       if (!extra) return rechazar('EXTRA_NOT_FOUND', 'No existe el extra indicado.');
@@ -98,7 +98,8 @@
       const chkRango = validarRangoEstadia(estadia, datos.fechaServicio);
       if (!chkRango.ok) return rechazar('OUT_OF_STAY_RANGE', chkRango.motivo);
 
-      const chkTemp = validarTemporadaYTinaja(next, extra, estadia.id, datos.fechaServicio, null);
+      const domoNum = estadia.domoId || estadia.id;
+      const chkTemp = validarTemporadaYTinaja(next, extra, domoNum, datos.fechaServicio, null);
       if (!chkTemp.ok) return rechazar('TINAJA_RULE', chkTemp.motivo);
 
       const chkAnt = validarAnticipacion(extra, datos.fechaServicio, datos.horaServicio, nowISO);
@@ -118,7 +119,8 @@
       const pedidoId = datos.pedidoId || ('ENC-' + String(next.pedidos.length + 101));
       const nuevoPedido = {
         id: pedidoId,
-        domoId: estadia.id,
+        domoId: domoNum,
+        estadiaId: estadia.domoId ? estadia.id : null,
         extraId: extra.id,
         cantidadPax,
         fechaServicio: datos.fechaServicio,
@@ -139,7 +141,7 @@
       };
 
       next.pedidos.unshift(nuevoPedido);
-      resultado = { pedidoId: nuevoPedido.id, estado: 'solicitado', totalCLP };
+      resultado = { pedidoId: nuevoPedido.id, estadiaId: nuevoPedido.estadiaId, estado: 'solicitado', totalCLP };
       evento = {
         id: evtId,
         comandoOrigenId: comando.id,
@@ -147,7 +149,7 @@
         estadoAnterior: null,
         estadoNuevo: 'solicitado',
         fecha: nowISO,
-        efecto: `Encargo solicitado para ${estadia.nombre} (${extra.nombre})`,
+        efecto: `Encargo solicitado para ${estadia.domoNombre || estadia.nombre} (${estadia.id} · ${extra.nombre})`,
         totalCLP
       };
 
@@ -157,7 +159,7 @@
       if (!TRANSICIONES_VALIDAS[pedido.estado].includes('confirmado')) {
         return rechazar('INVALID_TRANSITION', `No se puede confirmar un encargo en estado «${pedido.estado}».`);
       }
-      const estadia = next.domos.find(d => d.id === pedido.domoId);
+      const estadia = resolverEstadia(next, pedido.estadiaId, pedido.domoId);
       const extra = next.extras.find(e => e.id === pedido.extraId);
       const chkRango = validarRangoEstadia(estadia, pedido.fechaServicio);
       if (!chkRango.ok) return rechazar('OUT_OF_STAY_RANGE', chkRango.motivo);
@@ -379,7 +381,7 @@
       };
 
     } else if (comando.tipo === 'REPROGRAMAR_ESTADIA') {
-      const estadia = next.domos.find(d => d.id === Number(datos.domoId));
+      const estadia = resolverEstadia(next, datos.estadiaId, datos.domoId);
       if (!estadia) return rechazar('STAY_NOT_FOUND', 'Estadía inexistente.');
       const nuevoIn = datos.checkIn;
       const nuevoOut = datos.checkOut;
@@ -390,38 +392,43 @@
       estadia.checkIn = nuevoIn;
       estadia.checkOut = nuevoOut;
 
-      // Señalar extras afectados SIN borrarlos ni repetir sus cargos
       const afectados = [];
+      const esDeEstaEstadia = (p) => estadia.domoId
+        ? p.estadiaId === estadia.id
+        : p.domoId === estadia.id;
       next.pedidos.forEach(p => {
-        if (p.domoId === estadia.id && p.estado !== 'cancelado' && p.estado !== 'entregado') {
+        if (esDeEstaEstadia(p) && p.estado !== 'cancelado' && p.estado !== 'entregado') {
           const fuera = p.fechaServicio < nuevoIn || p.fechaServicio > nuevoOut;
           p.afectadoPorReprogramacion = fuera;
           if (fuera) afectados.push(p.id);
         }
       });
 
-      resultado = { domoId: estadia.id, checkIn: nuevoIn, checkOut: nuevoOut, extrasAfectados: afectados };
+      resultado = { estadiaId: estadia.id, domoId: estadia.domoId || estadia.id, checkIn: nuevoIn, checkOut: nuevoOut, extrasAfectados: afectados };
       evento = {
         id: evtId,
         comandoOrigenId: comando.id,
-        entidad: `DOMO-${estadia.id}`,
+        entidad: String(estadia.id),
         estadoAnterior: prevRango,
         estadoNuevo: `${nuevoIn} a ${nuevoOut}`,
         fecha: nowISO,
         efecto: afectados.length > 0
-          ? `Estadía reprogramada: ${afectados.length} extra(s) señalados fuera de rango (${afectados.join(', ')}) sin borrar ni duplicar cargos`
-          : 'Estadía reprogramada sin extras afectados'
+          ? `Estadía ${estadia.id} reprogramada: ${afectados.length} extra(s) señalados fuera de rango (${afectados.join(', ')}) sin borrar ni duplicar cargos`
+          : `Estadía ${estadia.id} reprogramada sin extras afectados`
       };
 
     } else if (comando.tipo === 'CANCELAR_ESTADIA') {
-      const estadia = next.domos.find(d => d.id === Number(datos.domoId));
+      const estadia = resolverEstadia(next, datos.estadiaId, datos.domoId);
       if (!estadia) return rechazar('STAY_NOT_FOUND', 'Estadía inexistente.');
       const nowDT = new Date(nowISO);
       const tratados = [];
       let cargosTotales = 0;
 
+      const esDeEstaEstadia = (p) => estadia.domoId
+        ? p.estadiaId === estadia.id
+        : p.domoId === estadia.id;
       next.pedidos.forEach(p => {
-        if (p.domoId === estadia.id && p.estado !== 'cancelado' && p.estado !== 'entregado') {
+        if (esDeEstaEstadia(p) && p.estado !== 'cancelado' && p.estado !== 'entregado') {
           const extra = next.extras.find(e => e.id === p.extraId);
           const mult = factorMultiplicador(extra, p.cantidadPax);
           const diffHoras = (parseDateISO(p.fechaServicio, p.horaServicio).getTime() - nowDT.getTime()) / 3600000;
@@ -434,22 +441,23 @@
           p.estado = 'cancelado';
           p.insumosCobradosCancelacion = cobro;
           p.costoRealCLP = cobro;
-          p.notas = (p.notas ? p.notas + ' · ' : '') + `Cancelación de estadía (${tardia ? 'cargo frescos ' + formatCLP(cobro) : 'sin cargo'})`;
+          p.notas = (p.notas ? p.notas + ' · ' : '') + `Cancelación de estadía ${estadia.id} (${tardia ? 'cargo frescos ' + formatCLP(cobro) : 'sin cargo'})`;
           cargosTotales += cobro;
           tratados.push({ pedidoId: p.id, cobro });
         }
       });
 
+      const prevEst = estadia.estadoEstadia || 'activa';
       estadia.estadoEstadia = 'cancelada';
-      resultado = { domoId: estadia.id, extrasCancelados: tratados, cargosTotales };
+      resultado = { estadiaId: estadia.id, domoId: estadia.domoId || estadia.id, extrasCancelados: tratados, cargosTotales };
       evento = {
         id: evtId,
         comandoOrigenId: comando.id,
-        entidad: `DOMO-${estadia.id}`,
-        estadoAnterior: 'activa',
+        entidad: String(estadia.id),
+        estadoAnterior: prevEst,
         estadoNuevo: 'cancelada',
         fecha: nowISO,
-        efecto: `Estadía cancelada: ${tratados.length} extras tratados con regla de 24h (cargos: ${formatCLP(cargosTotales)})`
+        efecto: `Estadía ${estadia.id} cancelada: ${tratados.length} extras tratados con regla de 24h (cargos: ${formatCLP(cargosTotales)})`
       };
 
     } else if (comando.tipo === 'CREAR_PROPUESTA') {

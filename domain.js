@@ -395,6 +395,28 @@
   }
 
   // --- Migración v1 -> v2 y validación estricta de copias ---
+  function resolverEstadia(state, estadiaId, domoId) {
+    const estadias = state.estadias || [];
+    if (estadiaId) {
+      const byId = estadias.find(e => e.id === estadiaId);
+      if (byId) return byId;
+    }
+    if (domoId !== undefined && domoId !== null) {
+      const dNum = Number(domoId);
+      const domo = (state.domos || []).find(d => d.id === dNum);
+      if (domo && domo.estadiaActivaId) {
+        const activa = estadias.find(e => e.id === domo.estadiaActivaId);
+        if (activa) return activa;
+      }
+      const activaDomo = estadias.find(e => e.domoId === dNum && e.estadoEstadia === 'activa');
+      if (activaDomo) return activaDomo;
+      const primeraDomo = estadias.find(e => e.domoId === dNum);
+      if (primeraDomo) return primeraDomo;
+      if (domo && domo.checkIn && domo.checkOut) return domo;
+    }
+    return null;
+  }
+
   function validarIntegridadEstado(data) {
     if (!data || typeof data !== 'object') {
       return { ok: false, error: 'Formato inválido o archivo truncado.' };
@@ -417,14 +439,26 @@
       return null;
     };
 
-    for (const [arr, name] of [[data.domos, 'domos'], [data.insumos, 'insumos'], [data.extras, 'extras'], [data.pedidos, 'pedidos']]) {
+    const cols = [[data.domos, 'domos'], [data.insumos, 'insumos'], [data.extras, 'extras'], [data.pedidos, 'pedidos']];
+    if (Array.isArray(data.estadias)) cols.push([data.estadias, 'estadias']);
+    for (const [arr, name] of cols) {
       const dupErr = checkDup(arr, name);
       if (dupErr) return { ok: false, error: dupErr };
     }
 
     const domoIds = new Set(data.domos.map(d => d.id));
+    const estadiaIds = new Set((data.estadias || []).map(e => e.id));
     const insumoIds = new Set(data.insumos.map(i => i.id));
     const extraIds = new Set(data.extras.map(e => e.id));
+
+    for (const est of (data.estadias || [])) {
+      if (!domoIds.has(est.domoId)) {
+        return { ok: false, error: `Referencia inexistente: la estadía «${est.id}» apunta al domo «${est.domoId}».` };
+      }
+      if (!est.checkIn || !est.checkOut || est.checkIn > est.checkOut) {
+        return { ok: false, error: `Rango de fechas inválido en estadía «${est.id}».` };
+      }
+    }
 
     for (const extra of data.extras) {
       for (const r of (extra.receta || [])) {
@@ -437,6 +471,9 @@
     for (const p of data.pedidos) {
       if (!domoIds.has(p.domoId)) {
         return { ok: false, error: `Referencia inexistente: el pedido «${p.id}» apunta al domo «${p.domoId}».` };
+      }
+      if (p.estadiaId && data.estadias && !estadiaIds.has(p.estadiaId)) {
+        return { ok: false, error: `Referencia inexistente: el pedido «${p.id}» apunta a la estadía «${p.estadiaId}».` };
       }
       if (!extraIds.has(p.extraId)) {
         return { ok: false, error: `Referencia inexistente: el pedido «${p.id}» apunta al extra «${p.extraId}».` };
@@ -590,7 +627,9 @@
     const margenGlobal = ventasTotales > 0 ? (ventasTotales - costoOperativoTotal) / ventasTotales : null;
     const ratioInsumosSobreVentas = ventasTotales > 0 ? costoInsumosTotal / ventasTotales : null;
 
-    const totalEstadias = (state.domos || []).length;
+    const totalEstadias = Array.isArray(state.estadias) && state.estadias.length > 0
+      ? state.estadias.length
+      : (state.domos || []).length;
     const promedioExtrasPorEstadia = (totalEstadias > 0 && activos.length > 0)
       ? round2(activos.length / totalEstadias)
       : null;
@@ -663,12 +702,16 @@
     };
   }
 
-  function exportarPedidosCSV(state) {
+  function exportarPedidosCSV(state, filtroMes) {
     const extrasMap = {};
     (state.extras || []).forEach(e => { extrasMap[e.id] = e.nombre; });
-    const header = ['id', 'domoId', 'extra', 'fechaServicio', 'horaServicio', 'cantidadPax', 'estado', 'totalCLP', 'costoEstimadoCLP', 'costoRealCLP', 'insumosCobradosCancelacion'];
-    const rows = (state.pedidos || []).map(p => [
+    const filtrados = (state.pedidos || []).filter(p =>
+      !filtroMes || getYearMonth(p.fechaServicio) === filtroMes
+    );
+    const header = ['id', 'estadiaId', 'domoId', 'extra', 'fechaServicio', 'horaServicio', 'cantidadPax', 'estado', 'totalCLP', 'costoEstimadoCLP', 'costoRealCLP', 'insumosCobradosCancelacion'];
+    const rows = filtrados.map(p => [
       p.id,
+      p.estadiaId || '',
       p.domoId,
       `"${(extrasMap[p.extraId] || p.extraId).replace(/"/g, '""')}"`,
       p.fechaServicio,
@@ -710,6 +753,7 @@
     validarAnticipacion,
     validarTemporadaYTinaja,
     validarRangoEstadia,
+    resolverEstadia,
     verificarStockParaExtra,
     calcularHojaConsolidadaDia,
     calcularComprasSugeridas,

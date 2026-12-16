@@ -32,7 +32,7 @@
       const raw = localStorage.getItem(D.STORAGE_KEY);
       if (raw) {
         const migrated = D.migrarYValidarBackup(raw);
-        if (migrated.ok) {
+        if (migrated.ok && Array.isArray(migrated.state.estadias) && migrated.state.estadias.length > 0) {
           if (migrated.migradoDesdeV1) {
             localStorage.setItem(D.STORAGE_KEY, JSON.stringify(migrated.state));
           }
@@ -98,7 +98,7 @@
     }, [state, simulateStorageFailure, fechaOperativa, notify]);
 
     const handleResetDemo = () => {
-      if (!window.confirm('¿Restaurar todos los datos a la semilla inicial de ejemplo (60 encargos, 24 insumos y 4 domos)? Solo afecta a esta aplicación.')) {
+      if (!window.confirm('¿Restaurar todos los datos a la semilla inicial de ejemplo (22 estadías, 60 encargos, 24 insumos y 4 domos)? Solo afecta a esta aplicación.')) {
         return;
       }
       const fresh = Seed.createInitialSeed();
@@ -125,13 +125,13 @@
       notify('Copia JSON versionada (v2) exportada.', 'ok');
     };
 
-    const handleExportCSV = () => {
-      const csv = D.exportarPedidosCSV(state);
+    const handleExportCSV = (filtroMes) => {
+      const csv = D.exportarPedidosCSV(state, filtroMes || null);
       const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a');
       a.href = url;
-      a.download = `TreePod_Encargos_${fechaOperativa}.csv`;
+      a.download = `TreePod_Encargos_${filtroMes || fechaOperativa}.csv`;
       document.body.appendChild(a);
       a.click();
       a.remove();
